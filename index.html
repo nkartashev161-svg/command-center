@@ -1010,6 +1010,8 @@
           const tg = window.Telegram.WebApp;
           tg.ready();
           tg.expand();
+          if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
+if (tg.enableClosingConfirmation) tg.enableClosingConfirmation();
           if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
             document.getElementById('tg-badge').classList.remove('hidden');
           }
