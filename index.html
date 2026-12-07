@@ -1,0 +1,2255 @@
+<!DOCTYPE html>
+<html lang="ru" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Личный Командный Центр — Финансы, Проекты и Задачи</title>
+
+  <!-- Telegram WebApp JS SDK (безопасно работает и в обычном браузере) -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            surface: {
+              light: '#FFFFFF',
+              dark: '#14171F',
+            },
+            canvas: {
+              light: '#F4F6FA',
+              dark: '#0B0D12',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    /* Плавные переходы и аккуратный скроллбар */
+    body {
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .progress-bar-fill {
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .tab-fade {
+      animation: fadeIn 0.22s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* Скрытие полосы прокрутки у горизонтального меню на мобильных */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Стилизация ползунка смен */
+    input[type="range"] {
+      accent-color: #4f46e5;
+    }
+  </style>
+</head>
+<body class="bg-canvas-light dark:bg-canvas-dark text-slate-900 dark:text-slate-100 min-h-screen transition-colors duration-200 pb-24 md:pb-10">
+
+  <!-- Уведомление (Toast) вместо alert() -->
+  <div id="toast-container" class="fixed bottom-20 md:bottom-6 right-4 left-4 md:left-auto md:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Верхняя панель (Шапка) -->
+  <header class="sticky top-0 z-30 bg-white/85 dark:bg-surface-dark/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Логотип и заголовок -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-500/20">
+          <i data-lucide="compass" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight">Командный Центр</h1>
+            <span id="tg-badge" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300">TG Mini App</span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Финансы 5/2 vs 4/3 • Календарь смен • Проекты • Авито</p>
+        </div>
+      </div>
+
+      <!-- Правые кнопки управления -->
+      <div class="flex items-center gap-2">
+        <!-- Редактирование ставки за смену -->
+        <div class="hidden sm:flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
+          <span class="text-xs text-slate-500 dark:text-slate-400">Ставка:</span>
+          <input id="shift-rate-input" type="number" step="500" min="0"
+            class="w-20 bg-transparent text-xs font-bold text-right focus:outline-none text-slate-900 dark:text-white"
+            onchange="updateShiftRate(this.value)" />
+          <span class="text-xs font-semibold text-slate-500">₽/дн</span>
+        </div>
+
+        <!-- Кнопка резервной копии / GitHub / Telegram -->
+        <button onclick="openModal('deploy-modal')"
+          class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white dark:bg-indigo-600 hover:opacity-90 transition shadow-sm">
+          <i data-lucide="database" class="w-3.5 h-3.5"></i>
+          <span>JSON / TG</span>
+        </button>
+
+        <!-- Переключатель темы -->
+        <button onclick="toggleTheme()" title="Сменить тему"
+          class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+          <i id="theme-icon" data-lucide="moon" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Основной контейнер -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 pt-5 space-y-5">
+
+    <!-- Навигация по 5 вкладкам (Десктоп) -->
+    <nav class="hidden md:flex bg-white dark:bg-surface-dark p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm gap-1">
+      <button onclick="switchTab('overview')" id="tab-btn-overview"
+        class="nav-tab flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs lg:text-sm font-semibold transition">
+        <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+        <span>Обзор и Фокус</span>
+      </button>
+      <button onclick="switchTab('finance')" id="tab-btn-finance"
+        class="nav-tab flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs lg:text-sm font-semibold transition">
+        <i data-lucide="scale" class="w-4 h-4"></i>
+        <span>Финансы: 5/2 vs 4/3</span>
+      </button>
+      <button onclick="switchTab('shifts')" id="tab-btn-shifts"
+        class="nav-tab flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs lg:text-sm font-semibold transition">
+        <i data-lucide="calendar-days" class="w-4 h-4"></i>
+        <span>Смены и Факт</span>
+      </button>
+      <button onclick="switchTab('projects')" id="tab-btn-projects"
+        class="nav-tab flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs lg:text-sm font-semibold transition">
+        <i data-lucide="code-2" class="w-4 h-4"></i>
+        <span>Проекты и Код</span>
+      </button>
+      <button onclick="switchTab('tasks')" id="tab-btn-tasks"
+        class="nav-tab flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs lg:text-sm font-semibold transition">
+        <i data-lucide="check-square" class="w-4 h-4"></i>
+        <span>Авито и Быт</span>
+      </button>
+    </nav>
+
+    <!-- ===================================================================== -->
+    <!-- ВКЛАДКА 1: ОБЗОР И ФОКУС                                              -->
+    <!-- ===================================================================== -->
+    <div id="tab-overview" class="tab-content tab-fade space-y-5">
+
+      <!-- 4 главные карточки KPI -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <!-- KPI 1: Плановый доход/мес -->
+        <div class="bg-white dark:bg-surface-dark rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between text-slate-500 dark:text-slate-400">
+            <span class="text-xs font-medium">Плановый доход / мес</span>
+            <div class="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+              <i data-lucide="wallet" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div id="kpi-income" class="text-2xl font-extrabold tracking-tight mt-2">129 900 ₽</div>
+          <div id="kpi-income-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            График 5/2 • 4 273 ₽ / календ. дн
+          </div>
+        </div>
+
+        <!-- KPI 2: Обязательный расход в день -->
+        <div class="bg-white dark:bg-surface-dark rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between text-slate-500 dark:text-slate-400">
+            <span class="text-xs font-medium">Обязательный расход в день</span>
+            <div class="w-8 h-8 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+              <i data-lucide="flame" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div class="flex items-baseline gap-1.5 mt-2">
+            <span id="kpi-expense-cal" class="text-2xl font-extrabold tracking-tight text-rose-600 dark:text-rose-400">3 294 ₽</span>
+            <span class="text-xs text-slate-400">/ календ. дн</span>
+          </div>
+          <div id="kpi-expense-work" class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            4 625 ₽ / раб. день (из 6 000 ₽)
+          </div>
+        </div>
+
+        <!-- KPI 3: Чистый остаток/мес -->
+        <div id="kpi-net-card" class="bg-white dark:bg-surface-dark rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm transition-colors">
+          <div class="flex items-center justify-between text-slate-500 dark:text-slate-400">
+            <span class="text-xs font-medium">Чистый остаток / мес</span>
+            <div id="kpi-net-icon-wrap" class="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <i data-lucide="piggy-bank" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div id="kpi-net-month" class="text-2xl font-extrabold tracking-tight mt-2 text-emerald-600 dark:text-emerald-400">+29 775 ₽</div>
+          <div id="kpi-net-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            +979 ₽ / календ. день на жизнь
+          </div>
+        </div>
+
+        <!-- KPI 4: Дополнительное время при 4/3 -->
+        <div class="bg-white dark:bg-surface-dark rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between text-slate-500 dark:text-slate-400">
+            <span class="text-xs font-medium">Доп. время при 4/3</span>
+            <div class="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+              <i data-lucide="clock" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div class="flex items-baseline gap-1.5 mt-2">
+            <span id="kpi-extra-hours" class="text-2xl font-extrabold tracking-tight text-indigo-600 dark:text-indigo-400">+34,6 ч</span>
+            <span class="text-xs text-slate-400">/ мес</span>
+          </div>
+          <div id="kpi-extra-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            +4,33 вых. дня на ERP и проекты
+          </div>
+        </div>
+      </section>
+
+      <!-- Быстрый сброс (Inbox) -->
+      <section class="bg-white dark:bg-surface-dark rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+              <i data-lucide="inbox" class="w-4 h-4"></i>
+            </span>
+            <h2 class="text-sm sm:text-base font-bold">Быстрый сброс (Inbox)</h2>
+            <span class="hidden sm:inline-block text-[11px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">Клавиша N</span>
+          </div>
+          <span class="text-xs text-slate-400">Выгрузи мысль из головы за 3 секунды</span>
+        </div>
+
+        <div class="flex flex-col md:flex-row gap-2.5">
+          <input id="inbox-input" type="text" placeholder="Что нужно сделать? (например: проверить партию плат, выложить фото на Авито...)"
+            onkeydown="if(event.key==='Enter') addInboxTask()"
+            class="flex-1 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-indigo-500" />
+
+          <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+            <select id="inbox-category"
+              class="px-3 py-2.5 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 focus:outline-none">
+              <option value="ERP Платы">ERP Платы</option>
+              <option value="ТГ Дневник">ТГ Дневник</option>
+              <option value="Авито">Авито</option>
+              <option value="Cursor AI">Cursor AI</option>
+              <option value="Дом / Быт">Дом / Быт</option>
+            </select>
+
+            <label class="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 cursor-pointer select-none">
+              <input id="inbox-focus-check" type="checkbox" checked class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+              <span class="text-xs font-semibold text-amber-900 dark:text-amber-200 whitespace-nowrap">В фокус сегодня</span>
+            </label>
+
+            <button onclick="addInboxTask()"
+              class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-sm whitespace-nowrap">
+              + Добавить
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Основная сетка Обзора: Топ-3 задачи + Фокус-таймер | Фонд выкупа 4/3 через Авито -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- Левая колонка (7/12): Топ-3 задачи на сегодня + Встроенный Фокус-таймер -->
+        <div class="lg:col-span-7 bg-white dark:bg-surface-dark rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-5">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-bold flex items-center gap-2">
+                <i data-lucide="target" class="w-5 h-5 text-amber-500"></i>
+                <span>Топ-3 задачи на сегодня</span>
+              </h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Выберите задачу для таймера глубокого фокуса</p>
+            </div>
+            <span id="focus-sessions-badge" class="text-xs font-bold px-2.5 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-300">
+              Сессий сегодня: 0 (0 мин)
+            </span>
+          </div>
+
+          <!-- Список Топ-3 задач -->
+          <div id="top3-focus-list" class="space-y-2.5"></div>
+
+          <!-- Встроенный Фокус-таймер (25 / 50 мин) -->
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="text-center sm:text-left space-y-1">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                Таймер глубокого фокуса
+              </div>
+              <div id="timer-active-task-name" class="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate max-w-[260px]">
+                Задача не выбрана
+              </div>
+              <div class="flex items-center justify-center sm:justify-start gap-1.5 pt-1">
+                <button onclick="setTimerDuration(25)" id="btn-dur-25"
+                  class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition">
+                  25 мин
+                </button>
+                <button onclick="setTimerDuration(50)" id="btn-dur-50"
+                  class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">
+                  50 мин
+                </button>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <div id="timer-display" class="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight tabular-nums text-slate-900 dark:text-white">
+                25:00
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <button onclick="toggleTimer()" id="btn-timer-toggle"
+                  class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm flex items-center gap-1.5">
+                  <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                  <span>Старт</span>
+                </button>
+                <button onclick="resetTimer()"
+                  class="px-4 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 hover:opacity-90 text-slate-700 dark:text-slate-200 text-[11px] font-semibold transition">
+                  Сброс
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Правая колонка (5/12): Виджет «Фонд выкупа выходных через Авито» -->
+        <div class="lg:col-span-5 bg-white dark:bg-surface-dark rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h2 class="text-base font-bold flex items-center gap-2">
+                  <i data-lucide="sparkles" class="w-5 h-5 text-emerald-500"></i>
+                  <span>Фонд выкупа выходных (Авито)</span>
+                </h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  Разница перехода с 5/2 на 4/3 = <strong id="avito-widget-gap">25 980 ₽/мес</strong>. Продажи закрывают эту разницу без потери уровня жизни.
+                </p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50">
+                <div class="text-[11px] text-emerald-700 dark:text-emerald-300">Уже продано (в фонде)</div>
+                <div id="avito-sold-total" class="text-lg font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">0 ₽</div>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70">
+                <div class="text-[11px] text-slate-500">В очереди на продажу</div>
+                <div id="avito-potential-total" class="text-lg font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5">26 000 ₽</div>
+              </div>
+            </div>
+
+            <!-- Прогресс-бар -->
+            <div class="space-y-1.5 pt-1">
+              <div class="flex justify-between text-xs font-semibold">
+                <span class="text-slate-600 dark:text-slate-300">Покрыто месяцев 4/3:</span>
+                <span id="avito-months-covered" class="text-indigo-600 dark:text-indigo-400 font-bold">0.0 мес (0%)</span>
+              </div>
+              <div class="w-full h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div id="avito-progress-bar" class="progress-bar-fill h-full bg-gradient-to-r from-indigo-500 to-emerald-500 rounded-full" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+            <span id="avito-widget-advice" class="text-[11px] text-slate-500 dark:text-slate-400">
+              Продажа MacBook (18 000 ₽) и тканей (8 000 ₽) полностью окупит 1-й месяц 4/3.
+            </span>
+            <button onclick="switchTab('tasks')" class="shrink-0 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+              К лотам →
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Прогресс по ключевым проектам (мини-сводка в Обзоре) -->
+      <section class="bg-white dark:bg-surface-dark rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+        <div class="flex items-center justify-between mb-3.5">
+          <h3 class="text-sm sm:text-base font-bold flex items-center gap-2">
+            <i data-lucide="layers" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+            <span>Прогресс по проектам</span>
+          </h3>
+          <button onclick="switchTab('projects')" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+            Открыть все задачи →
+          </button>
+        </div>
+        <div id="overview-projects-grid" class="grid grid-cols-1 md:grid-cols-3 gap-3.5"></div>
+      </section>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- ВКЛАДКА 2: ФИНАНСЫ: 5/2 VS 4/3                                        -->
+    <!-- ===================================================================== -->
+    <div id="tab-finance" class="tab-content hidden tab-fade space-y-5">
+
+      <!-- Симулятор графика работы + слайдер смен -->
+      <section class="bg-white dark:bg-surface-dark rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Симулятор графика работы</span>
+            <h2 class="text-base sm:text-lg font-bold mt-0.5">Сравнение 5/2, Гибрида и 4/3</h2>
+          </div>
+
+          <!-- 3 кнопки пресетов -->
+          <div class="grid grid-cols-3 gap-2 p-1.5 bg-slate-100 dark:bg-slate-800/90 rounded-2xl w-full lg:w-auto">
+            <button onclick="setSchedulePreset(21.65, '5_2')" id="btn-sched-5_2"
+              class="sched-btn px-3 sm:px-4 py-2 rounded-xl text-left transition">
+              <div class="text-xs sm:text-sm font-bold">5/2</div>
+              <div class="text-[11px] opacity-75">21,65 дн</div>
+            </button>
+            <button onclick="setSchedulePreset(19.65, 'hybrid')" id="btn-sched-hybrid"
+              class="sched-btn px-3 sm:px-4 py-2 rounded-xl text-left transition">
+              <div class="text-xs sm:text-sm font-bold">Гибрид</div>
+              <div class="text-[11px] opacity-75">−2 смены = 19,65 дн</div>
+            </button>
+            <button onclick="setSchedulePreset(17.32, '4_3')" id="btn-sched-4_3"
+              class="sched-btn px-3 sm:px-4 py-2 rounded-xl text-left transition">
+              <div class="text-xs sm:text-sm font-bold">4/3</div>
+              <div class="text-[11px] opacity-75">17,32 дн</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Слайдер количества смен (15–24 дн) -->
+        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-semibold text-slate-600 dark:text-slate-300">Точная настройка смен в месяц (слайдер 15–24 дн):</span>
+            <span id="slider-shifts-label" class="text-sm font-extrabold text-indigo-600 dark:text-indigo-400">21,65 раб. дн. • Доход 129 900 ₽</span>
+          </div>
+          <input id="shifts-slider" type="range" min="15" max="24" step="0.01" value="21.65"
+            oninput="setScheduleCustom(this.value)"
+            class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg cursor-pointer" />
+          <div class="flex justify-between text-[10px] text-slate-400 font-medium">
+            <span>15 смен</span>
+            <span>16,69 (Безубыточность)</span>
+            <span>17,32 (4/3)</span>
+            <span>19,65 (Гибрид)</span>
+            <span>21,65 (5/2)</span>
+            <span>24 смены</span>
+          </div>
+        </div>
+
+        <!-- Автоматический анализ и советник -->
+        <div id="advisor-box" class="p-4 rounded-2xl border transition-colors space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 font-bold text-sm">
+              <i id="advisor-icon" data-lucide="shield-check" class="w-5 h-5"></i>
+              <span>Автоматический анализ и советник</span>
+            </div>
+            <span id="breakeven-badge" class="text-xs font-bold px-2.5 py-1 rounded-lg">
+              Точка безубыточности: 16,69 смен
+            </span>
+          </div>
+          <p id="advisor-text" class="text-xs sm:text-sm leading-relaxed"></p>
+        </div>
+      </section>
+
+      <!-- Прозрачная таблица всех постоянных расходов -->
+      <section class="bg-white dark:bg-surface-dark rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold">Постоянные расходы (₽): месяц и день</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Редактируйте суммы прямо в таблице. Столбец <strong>«Периодичность»</strong> расположен в самом конце справа.
+            </p>
+          </div>
+          <button onclick="openModal('new-expense-modal')"
+            class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition shadow-sm">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Добавить строку</span>
+          </button>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 text-[11px] uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
+                <th class="py-3 px-3 font-semibold">Статья</th>
+                <th class="py-3 px-3 font-semibold text-right">База (₽)</th>
+                <th class="py-3 px-3 font-semibold text-right">В месяц (₽)</th>
+                <th class="py-3 px-3 font-semibold text-right text-rose-600 dark:text-rose-400">В календ. день (÷30,4)</th>
+                <th class="py-3 px-3 font-semibold text-right">В раб. день</th>
+                <th class="py-3 px-3 font-semibold text-right">Доля %</th>
+                <th class="py-3 px-3 font-semibold">Откуда цифра</th>
+                <th class="py-3 px-3 font-semibold text-right">Периодичность</th>
+              </tr>
+            </thead>
+            <tbody id="finance-table-body" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
+            <tfoot id="finance-table-foot" class="bg-slate-50/90 dark:bg-slate-800/90 font-bold border-t-2 border-slate-200 dark:border-slate-700"></tfoot>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- ВКЛАДКА 3: СМЕНЫ И ФАКТ                                               -->
+    <!-- ===================================================================== -->
+    <div id="tab-shifts" class="tab-content hidden tab-fade space-y-5">
+
+      <!-- Шкала «Точка безубыточности месяца» -->
+      <section class="bg-white dark:bg-surface-dark rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold flex items-center gap-2">
+              <i data-lucide="gauge" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
+              <span>Точка безубыточности текущего месяца</span>
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Чтобы полностью закрыть обязательные расходы (<strong id="be-target-rub">100 125 ₽</strong>), нужно отработать <strong id="be-target-shifts">17 смен</strong> (16,69 дн).
+            </p>
+          </div>
+          <div id="be-status-badge" class="text-xs font-bold px-3 py-1.5 rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+            Отработано 0 из 17 смен
+          </div>
+        </div>
+
+        <div class="w-full h-3.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+          <div id="be-progress-bar" class="progress-bar-fill h-full bg-gradient-to-r from-amber-500 via-indigo-500 to-emerald-500 rounded-full" style="width: 0%"></div>
+        </div>
+
+        <div class="flex flex-wrap justify-between text-xs text-slate-600 dark:text-slate-300">
+          <span>Заработано в календаре: <strong id="cal-earned-total" class="text-emerald-600 dark:text-emerald-400">0 ₽</strong></span>
+          <span id="be-remaining-text">До закрытия всех постоянных расходов осталось: <strong>100 125 ₽</strong></span>
+        </div>
+      </section>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Левая колонка (7/12): Интерактивный календарь текущего месяца -->
+        <div class="lg:col-span-7 bg-white dark:bg-surface-dark rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 id="calendar-month-title" class="text-base font-bold capitalize">Календарь смен</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Клик по дате меняет статус: Смена → Выходной → Фокус-день</p>
+            </div>
+            <button onclick="autofill52Calendar()" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+              Заполнить 5/2
+            </button>
+          </div>
+
+          <!-- Легенда -->
+          <div class="flex flex-wrap gap-3 text-[11px] font-semibold">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-500 inline-block"></span> Рабочая смена (+6 000 ₽)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-indigo-500 inline-block"></span> Фокус-день (проекты)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-slate-200 dark:bg-slate-700 inline-block"></span> Выходной</span>
+          </div>
+
+          <!-- Дни недели -->
+          <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold text-slate-400">
+            <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Вс</div>
+          </div>
+
+          <!-- Сетка чисел месяца -->
+          <div id="calendar-grid" class="grid grid-cols-7 gap-1.5"></div>
+
+          <!-- Итоги календаря -->
+          <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-center text-xs">
+            <div class="p-2 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30">
+              <div class="text-slate-500 text-[11px]">Рабочих смен</div>
+              <div id="cal-stat-work" class="font-extrabold text-emerald-600 dark:text-emerald-400 text-sm">0</div>
+            </div>
+            <div class="p-2 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30">
+              <div class="text-slate-500 text-[11px]">Фокус-дней</div>
+              <div id="cal-stat-focus" class="font-extrabold text-indigo-600 dark:text-indigo-400 text-sm">0</div>
+            </div>
+            <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+              <div class="text-slate-500 text-[11px]">Выходных</div>
+              <div id="cal-stat-off" class="font-extrabold text-slate-700 dark:text-slate-200 text-sm">0</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Правая колонка (5/12): Журнал фактических дневных трат -->
+        <div class="lg:col-span-5 bg-white dark:bg-surface-dark rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+          <div>
+            <h3 class="text-base font-bold flex items-center gap-2">
+              <i data-lucide="receipt" class="w-5 h-5 text-rose-500"></i>
+              <span>Журнал фактических трат (еда, кафе, быт)</span>
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Реальный баланс месяца с учетом смен в календаре, постоянных расходов и повседневных трат.
+            </p>
+          </div>
+
+          <!-- Карточка реального баланса на сегодня -->
+          <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70 space-y-1.5 text-xs">
+            <div class="flex justify-between">
+              <span class="text-slate-500">Доход по отработанным сменам:</span>
+              <span id="fact-income-val" class="font-bold text-emerald-600 dark:text-emerald-400">0 ₽</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500">Постоянные обязательства месяца:</span>
+              <span id="fact-fixed-val" class="font-medium text-slate-600 dark:text-slate-300">−100 125 ₽</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500">Повседневные траты (журнал):</span>
+              <span id="fact-var-val" class="font-medium text-rose-600 dark:text-rose-400">0 ₽</span>
+            </div>
+            <div class="pt-2 border-t border-slate-200 dark:border-slate-700 flex justify-between items-center">
+              <span class="font-bold">Текущий реальный баланс:</span>
+              <span id="fact-net-balance" class="text-sm font-extrabold text-rose-600 dark:text-rose-400">−100 125 ₽</span>
+            </div>
+          </div>
+
+          <!-- Добавление траты -->
+          <div class="space-y-2">
+            <div class="flex gap-2">
+              <input id="fact-exp-title" type="text" placeholder="Еда, кофе, такси, покупки..."
+                onkeydown="if(event.key==='Enter') addFactExpense()"
+                class="flex-1 px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-indigo-500" />
+              <input id="fact-exp-amount" type="number" step="50" placeholder="₽"
+                onkeydown="if(event.key==='Enter') addFactExpense()"
+                class="w-24 px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-indigo-500" />
+            </div>
+            <button onclick="addFactExpense()"
+              class="w-full py-2 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white text-xs font-bold hover:opacity-90 transition">
+              + Записать расход
+            </button>
+          </div>
+
+          <!-- Список трат -->
+          <div id="fact-expenses-list" class="space-y-1.5 max-h-60 overflow-y-auto"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- ВКЛАДКА 4: ПРОЕКТЫ И КОД                                              -->
+    <!-- ===================================================================== -->
+    <div id="tab-projects" class="tab-content hidden tab-fade space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold">Проекты разработки и автоматизация кода</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Разбивайте проекты на задачи по 1–2 часа под ваши фокус-дни.</p>
+        </div>
+        <button onclick="openModal('new-project-modal')"
+          class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition shadow-sm">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Новый проект</span>
+        </button>
+      </div>
+
+      <div id="projects-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-5"></div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- ВКЛАДКА 5: АВИТО И БЫТ                                                -->
+    <!-- ===================================================================== -->
+    <div id="tab-tasks" class="tab-content hidden tab-fade space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- Левая колонка: Продажи на Авито -->
+        <div class="bg-white dark:bg-surface-dark rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+          <div>
+            <h2 class="text-base font-bold flex items-center gap-2">
+              <i data-lucide="tag" class="w-5 h-5 text-amber-500"></i>
+              <span>Продажи на Авито → Фонд выходных 4/3</span>
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Переведите лот в статус <strong>«Продано»</strong> — сумма автоматически пополнит Фонд выкупа выходных.
+            </p>
+          </div>
+
+          <!-- Добавление нового лота -->
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70 flex flex-col sm:flex-row gap-2">
+            <input id="new-hanging-title" type="text" placeholder="Новый лот на Авито..."
+              class="flex-1 px-3 py-2 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-indigo-500" />
+            <div class="flex gap-2">
+              <input id="new-hanging-cash" type="number" step="500" placeholder="Оценка ₽"
+                class="w-28 px-3 py-2 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-indigo-500" />
+              <button onclick="addHangingTask()"
+                class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">
+                + Лот
+              </button>
+            </div>
+          </div>
+
+          <div id="hanging-tasks-list" class="space-y-3.5"></div>
+        </div>
+
+        <!-- Правая колонка: Чек-лист домашних дел -->
+        <div class="bg-white dark:bg-surface-dark rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold flex items-center gap-2">
+                <i data-lucide="home" class="w-5 h-5 text-emerald-600 dark:text-emerald-400"></i>
+                <span>Домашние дела и быт</span>
+              </h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">С тегами периодичности и сбросом на новую неделю</p>
+            </div>
+
+            <button onclick="resetWeeklyHomeTasks()"
+              class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 text-[11px] font-bold hover:opacity-90 transition">
+              <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+              <span>Сбросить регулярные дела на новую неделю</span>
+            </button>
+          </div>
+
+          <!-- Фильтры -->
+          <div class="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-[11px] font-semibold">
+            <button onclick="setHomeFilter('all')" id="home-filter-all" class="home-filter-btn flex-1 py-1 rounded-lg">Все</button>
+            <button onclick="setHomeFilter('today')" id="home-filter-today" class="home-filter-btn flex-1 py-1 rounded-lg">Сегодня</button>
+            <button onclick="setHomeFilter('week')" id="home-filter-week" class="home-filter-btn flex-1 py-1 rounded-lg">Неделя</button>
+            <button onclick="setHomeFilter('month')" id="home-filter-month" class="home-filter-btn flex-1 py-1 rounded-lg">Месяц</button>
+          </div>
+
+          <!-- Добавление домашнего дела -->
+          <div class="flex gap-2">
+            <input id="new-home-title" type="text" placeholder="Добавить домашнее дело..."
+              onkeydown="if(event.key==='Enter') addHomeTask()"
+              class="flex-1 px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-indigo-500" />
+            <select id="new-home-tag"
+              class="px-2.5 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 focus:outline-none">
+              <option value="today">Сегодня</option>
+              <option value="week">Неделя</option>
+              <option value="month">Месяц</option>
+            </select>
+            <button onclick="addHomeTask()"
+              class="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white text-xs font-semibold hover:opacity-90 transition">
+              +
+            </button>
+          </div>
+
+          <div id="home-tasks-list" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Нижняя навигация для мобильных (5 вкладок) -->
+  <div class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-surface-dark/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-1 py-1.5 flex justify-around">
+    <button onclick="switchTab('overview')" id="mob-tab-overview" class="mob-nav-btn flex flex-col items-center py-1 px-2 rounded-xl text-[10px] font-semibold">
+      <i data-lucide="layout-dashboard" class="w-4 h-4 mb-0.5"></i>
+      <span>Обзор</span>
+    </button>
+    <button onclick="switchTab('finance')" id="mob-tab-finance" class="mob-nav-btn flex flex-col items-center py-1 px-2 rounded-xl text-[10px] font-semibold">
+      <i data-lucide="scale" class="w-4 h-4 mb-0.5"></i>
+      <span>5/2 vs 4/3</span>
+    </button>
+    <button onclick="switchTab('shifts')" id="mob-tab-shifts" class="mob-nav-btn flex flex-col items-center py-1 px-2 rounded-xl text-[10px] font-semibold">
+      <i data-lucide="calendar-days" class="w-4 h-4 mb-0.5"></i>
+      <span>Смены</span>
+    </button>
+    <button onclick="switchTab('projects')" id="mob-tab-projects" class="mob-nav-btn flex flex-col items-center py-1 px-2 rounded-xl text-[10px] font-semibold">
+      <i data-lucide="code-2" class="w-4 h-4 mb-0.5"></i>
+      <span>Проекты</span>
+    </button>
+    <button onclick="switchTab('tasks')" id="mob-tab-tasks" class="mob-nav-btn flex flex-col items-center py-1 px-2 rounded-xl text-[10px] font-semibold">
+      <i data-lucide="check-square" class="w-4 h-4 mb-0.5"></i>
+      <span>Авито/Быт</span>
+    </button>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- МОДАЛЬНОЕ ОКНО: РЕЗЕРВНАЯ КОПИЯ JSON И ЗАПУСК В TELEGRAM              -->
+  <!-- ===================================================================== -->
+  <div id="deploy-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-surface-dark rounded-2xl max-w-lg w-full p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold flex items-center gap-2">
+          <i data-lucide="database" class="w-5 h-5 text-indigo-600"></i>
+          <span>Резервная копия данных (JSON) и Telegram</span>
+        </h3>
+        <button onclick="closeModal('deploy-modal')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+        Все ваши данные автоматически сохраняются в <code>localStorage</code> браузера. Чтобы перенести их между Mac и телефоном (в Telegram Mini App), используйте экспорт и импорт JSON.
+      </p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <button onclick="exportDataJSON()"
+          class="flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>Экспорт в JSON</span>
+        </button>
+
+        <label class="flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold cursor-pointer transition">
+          <i data-lucide="upload" class="w-4 h-4"></i>
+          <span>Импорт из JSON</span>
+          <input type="file" accept=".json" class="hidden" onchange="importDataJSON(event)" />
+        </label>
+      </div>
+
+      <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
+        <div class="font-bold">Как открыть в Telegram на телефоне:</div>
+        <div>1. Залейте <code>index.html</code> в репозиторий GitHub и включите <strong>GitHub Pages</strong>.</div>
+        <div>2. В <code>@BotFather</code> → <code>/newapp</code> укажите полученную ссылку.</div>
+      </div>
+
+      <div class="pt-2 border-t border-slate-200 dark:border-slate-800 flex justify-between items-center">
+        <span class="text-[11px] text-slate-400">Версия данных: v2.0</span>
+        <button onclick="confirmResetAll()"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 hover:bg-rose-100 text-xs font-semibold transition">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span>Сбросить к исходным</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- МОДАЛЬНОЕ ОКНО: ДОБАВИТЬ СТАТЬЮ РАСХОДА                               -->
+  <!-- ===================================================================== -->
+  <div id="new-expense-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-surface-dark rounded-2xl max-w-md w-full p-5 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold">Новая статья постоянного расхода</h3>
+        <button onclick="closeModal('new-expense-modal')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-500 mb-1">Название статьи</label>
+          <input id="exp-modal-name" type="text" placeholder="Например: Подписка на Cursor Pro"
+            class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-500 mb-1">База (₽)</label>
+            <input id="exp-modal-amount" type="number" step="100" placeholder="2000"
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-slate-500 mb-1">Периодичность</label>
+            <select id="exp-modal-freq"
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none">
+              <option value="month">Раз в месяц</option>
+              <option value="week">Каждую неделю (×4,33)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-slate-500 mb-1">Откуда цифра (пояснение)</label>
+          <input id="exp-modal-formula" type="text" placeholder="Например: Ежемесячный тариф"
+            class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-indigo-500" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('new-expense-modal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500">Отмена</button>
+        <button onclick="addExpenseItem()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Добавить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- МОДАЛЬНОЕ ОКНО: ДОБАВИТЬ НОВЫЙ ПРОЕКТ                                 -->
+  <!-- ===================================================================== -->
+  <div id="new-project-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-surface-dark rounded-2xl max-w-md w-full p-5 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold">Новый проект</h3>
+        <button onclick="closeModal('new-project-modal')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-500 mb-1">Название проекта</label>
+          <input id="proj-modal-title" type="text" placeholder="Например: Учет компонентов на складе"
+            class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-slate-500 mb-1">Краткая цель</label>
+          <input id="proj-modal-desc" type="text" placeholder="Что должно получиться в итоге"
+            class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-indigo-500" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('new-project-modal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500">Отмена</button>
+        <button onclick="addNewProject()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Создать</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. КОНСТАНТЫ И ИСХОДНОЕ СОСТОЯНИЕ ПРИЛОЖЕНИЯ
+    // =========================================================================
+    const STORAGE_KEY = 'command_center_state_v2';
+    const CAL_DAYS_IN_MONTH = 30.4;
+    const WEEKS_IN_MONTH = 4.33;
+    const BASE_52_DAYS = 21.65;
+    const DAYS_43 = 17.32;
+
+    const DEFAULT_STATE = {
+      theme: 'light',
+      activeTab: 'overview',
+      schedulePreset: '5_2',
+      workDaysPerMonth: 21.65,
+      shiftRate: 6000,
+      expenses: [
+        { id: 'exp_1', name: 'Аренда ячейки №1', baseAmount: 13000, freq: 'month', formula: 'Фикс. платеж 13 000 ₽/мес' },
+        { id: 'exp_2', name: 'Аренда ячейки №2', baseAmount: 6000, freq: 'month', formula: 'Фикс. платеж 6 000 ₽/мес' },
+        { id: 'exp_3', name: 'Коммунальные услуги и интернет', baseAmount: 15000, freq: 'month', formula: 'Фикс. платеж 15 000 ₽/мес' },
+        { id: 'exp_4', name: 'Психолог №1', baseAmount: 8000, freq: 'week', formula: '8 000 ₽ × 4,33 нед/мес' },
+        { id: 'exp_5', name: 'Психолог №2', baseAmount: 4500, freq: 'week', formula: '4 500 ₽ × 4,33 нед/мес' },
+        { id: 'exp_6', name: 'Ногти', baseAmount: 8000, freq: 'month', formula: 'Фикс. платеж 8 000 ₽/мес' },
+        { id: 'exp_7', name: 'Транспорт', baseAmount: 4000, freq: 'month', formula: 'Фикс. платеж 4 000 ₽/мес' }
+      ],
+      focusTasks: [
+        { id: 'foc_1', text: 'Доделать статусы смен в ERP для контрактного производства плат', category: 'ERP Платы', done: false },
+        { id: 'foc_2', text: 'Сфотографировать старые MacBook и выложить на Авито', category: 'Авито', done: false },
+        { id: 'foc_3', text: 'Подключить CursorRemote / cursor-autopilot на Mac для кода с телефона', category: 'Cursor AI', done: false }
+      ],
+      focusStats: {
+        date: new Date().toISOString().slice(0, 10),
+        sessions: 0,
+        minutes: 0
+      },
+      projects: [
+        {
+          id: 'proj_erp',
+          title: 'ERP для контрактного производства печатных плат',
+          desc: 'Система управления цехом: постановка задач сотрудникам, учет смен и партий плат.',
+          priority: 'high',
+          tasks: [
+            { id: 't_erp_1', text: 'Постановка задач сотрудникам начальником производства', done: true },
+            { id: 't_erp_2', text: 'Статусы смен и контроль времени по операциям', done: false },
+            { id: 't_erp_3', text: 'Учет партий печатных плат и брака', done: false }
+          ]
+        },
+        {
+          id: 'proj_tg_diary',
+          title: 'Telegram Mini App: Дневник благодарности',
+          desc: 'Легкое мини-приложение в Telegram для ежедневных записей и поддержания привычки.',
+          priority: 'medium',
+          tasks: [
+            { id: 't_tg_1', text: 'Форма быстрой записи за день', done: true },
+            { id: 't_tg_2', text: 'Лента истории записей по датам', done: false },
+            { id: 't_tg_3', text: 'Напоминания бота в Telegram', done: false },
+            { id: 't_tg_4', text: 'Публикация на GitHub Pages и привязка к @BotFather', done: false }
+          ]
+        },
+        {
+          id: 'proj_auto_code',
+          title: 'Автоматизация: Телефон → AI → Cursor на Mac',
+          desc: 'Отправка промптов с телефона, чтобы код сразу применялся в Cursor на Mac.',
+          priority: 'high',
+          githubTools: [
+            {
+              name: 'len5ky/CursorRemote',
+              desc: 'Управление Cursor на Mac через Telegram-супергруппу с топиками под проекты.',
+              cmd: 'git clone https://github.com/len5ky/CursorRemote.git'
+            },
+            {
+              name: 'heyzgj/cursor-autopilot',
+              desc: 'Расширение Cursor: присылает отчеты агента в Telegram и принимает ответы из чата.',
+              cmd: 'ext install heyzgj.cursor-autopilot'
+            }
+          ],
+          promptTemplate: 'Задача для Cursor Agent: изучи текущую структуру проекта, внеси изменения строго по ТЗ без лишнего рефакторинга, проверь сборку и напиши краткий отчет по измененным файлам.',
+          tasks: [
+            { id: 't_auto_1', text: 'Установить расширение CursorRemote или cursor-autopilot в Cursor на Mac', done: false },
+            { id: 't_auto_2', text: 'Создать Telegram-бота и связать с локальным проектом', done: false },
+            { id: 't_auto_3', text: 'Прогнать тестовую задачу с телефона по шаблону промпта', done: false }
+          ]
+        }
+      ],
+      hangingTasks: [
+        {
+          id: 'hang_1',
+          title: 'Старые MacBook на запчасти',
+          note: 'Сделать фото корпусов/экранов, указать модели и выложить лотом.',
+          cash: 18000,
+          status: 'prepare', // prepare | listed | sold
+          adTemplate: 'Продаю старые MacBook на запчасти / под восстановление. Внешнее состояние на фото, комплектация как есть. Подойдут донорами для ремонта (корпуса, матрицы, шлейфы, платы). Возможна Авито Доставка.'
+        },
+        {
+          id: 'hang_2',
+          title: 'Ткани (остатки и рулоны)',
+          note: 'Снять при дневном свете, указать метраж и состав.',
+          cash: 8000,
+          status: 'prepare',
+          adTemplate: 'Продаю качественные ткани отрезами/рулонами, лежат без дела. Отлично подойдут для пошива одежды, декора или рукоделия. Замеры и дополнительные фото отправлю в сообщениях. Отправлю Авито Доставкой.'
+        }
+      ],
+      homeTasks: [
+        { id: 'home_1', text: 'Разобрать рабочий стол и убрать провода', tag: 'today', done: false },
+        { id: 'home_2', text: 'Проверить оплату аренды ячеек и коммуналки', tag: 'today', done: false },
+        { id: 'home_3', text: 'Закупка продуктов на неделю', tag: 'week', done: false },
+        { id: 'home_4', text: 'Стирка и уборка комнаты', tag: 'week', done: true },
+        { id: 'home_5', text: 'Ревизия вещей и бытовой химии раз в месяц', tag: 'month', done: false }
+      ],
+      homeFilter: 'all',
+      calendarShifts: {}, // ключ 'YYYY-MM-DD' -> 'work' | 'focus' | 'off'
+      factExpenses: []    // { id, date, title, amount }
+    };
+
+    let state = loadState();
+
+    // Состояние таймера фокуса (в оперативной памяти)
+    let timerState = {
+      durationMin: 25,
+      remainingSec: 25 * 60,
+      isRunning: false,
+      intervalId: null,
+      selectedTaskId: null
+    };
+
+    // =========================================================================
+    // 2. ИНИЦИАЛИЗАЦИЯ TELEGRAM WEBAPP, ГОРЯЧИХ КЛАВИШ И LOCALSTORAGE
+    // =========================================================================
+    function initTelegramSDK() {
+      try {
+        if (window.Telegram && window.Telegram.WebApp) {
+          const tg = window.Telegram.WebApp;
+          tg.ready();
+          tg.expand();
+          if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
+            document.getElementById('tg-badge').classList.remove('hidden');
+          }
+          if (tg.colorScheme === 'dark' && !localStorage.getItem(STORAGE_KEY)) {
+            state.theme = 'dark';
+          }
+        }
+      } catch (e) {
+        console.warn('Telegram WebApp SDK недоступен:', e);
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        const todayStr = new Date().toISOString().slice(0, 10);
+        if (!parsed.focusStats || parsed.focusStats.date !== todayStr) {
+          parsed.focusStats = { date: todayStr, sessions: 0, minutes: 0 };
+        }
+        return { ...structuredClone(DEFAULT_STATE), ...parsed };
+      } catch (e) {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('Ошибка сохранения в localStorage:', e);
+      }
+    }
+
+    // Горячая клавиша N для быстрого перехода в Inbox
+    document.addEventListener('keydown', (e) => {
+      const tag = document.activeElement.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'n' || e.key === 'N' || e.key === 'т' || e.key === 'Т') {
+        e.preventDefault();
+        if (state.activeTab !== 'overview') switchTab('overview');
+        const input = document.getElementById('inbox-input');
+        input.focus();
+        input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+
+    // =========================================================================
+    // 3. ФИНАНСОВЫЕ РАСЧЕТЫ
+    // =========================================================================
+    function formatRub(num) {
+      return Math.round(num).toLocaleString('ru-RU') + ' ₽';
+    }
+
+    function formatSignedRub(num) {
+      const rounded = Math.round(num);
+      const sign = rounded > 0 ? '+' : '';
+      return sign + rounded.toLocaleString('ru-RU') + ' ₽';
+    }
+
+    function calculateMetrics() {
+      const workDays = Number(state.workDaysPerMonth) || 21.65;
+      const rate = Number(state.shiftRate) || 6000;
+
+      const monthlyIncome = rate * workDays;
+      const dailyCalIncome = monthlyIncome / CAL_DAYS_IN_MONTH;
+
+      let monthlyExpense = 0;
+      const expenseRows = state.expenses.map(item => {
+        const monthVal = item.freq === 'week' ? item.baseAmount * WEEKS_IN_MONTH : item.baseAmount;
+        monthlyExpense += monthVal;
+        return {
+          ...item,
+          monthVal,
+          calDayVal: monthVal / CAL_DAYS_IN_MONTH,
+          workDayVal: workDays > 0 ? monthVal / workDays : 0
+        };
+      });
+
+      const dailyCalExpense = monthlyExpense / CAL_DAYS_IN_MONTH;
+      const dailyWorkExpense = workDays > 0 ? monthlyExpense / workDays : 0;
+
+      const netMonth = monthlyIncome - monthlyExpense;
+      const netCalDay = netMonth / CAL_DAYS_IN_MONTH;
+      const netWorkDay = rate - dailyWorkExpense;
+
+      // Точка безубыточности (сколько смен нужно для покрытия постоянных расходов)
+      const breakevenExact = rate > 0 ? monthlyExpense / rate : 0;
+      const breakevenCeil = Math.ceil(breakevenExact);
+
+      // Разница 5/2 vs 4/3 и дополнительные часы при 4/3
+      const base52Income = rate * BASE_52_DAYS;
+      const income43 = rate * DAYS_43;
+      const gap43Month = Math.max(0, base52Income - income43);
+      const extraHours43 = (BASE_52_DAYS - DAYS_43) * 8; // 34.64 часа
+
+      // Фонд Авито
+      const avitoSold = state.hangingTasks
+        .filter(t => t.status === 'sold')
+        .reduce((acc, t) => acc + (Number(t.cash) || 0), 0);
+      const avitoPotential = state.hangingTasks
+        .filter(t => t.status !== 'sold')
+        .reduce((acc, t) => acc + (Number(t.cash) || 0), 0);
+
+      return {
+        workDays,
+        rate,
+        monthlyIncome,
+        dailyCalIncome,
+        monthlyExpense,
+        dailyCalExpense,
+        dailyWorkExpense,
+        netMonth,
+        netCalDay,
+        netWorkDay,
+        expenseRows,
+        breakevenExact,
+        breakevenCeil,
+        gap43Month,
+        extraHours43,
+        avitoSold,
+        avitoPotential
+      };
+    }
+
+    // =========================================================================
+    // 4. ОТРИСОВКА ИНТЕРФЕЙСА
+    // =========================================================================
+    function renderAll() {
+      applyTheme();
+      const m = calculateMetrics();
+
+      // Ставка в шапке
+      const rateInput = document.getElementById('shift-rate-input');
+      if (rateInput) rateInput.value = m.rate;
+
+      // 4 главные карточки KPI на вкладке Обзор
+      document.getElementById('kpi-income').textContent = formatRub(m.monthlyIncome);
+      document.getElementById('kpi-income-sub').textContent = `${m.workDays.toFixed(2).replace('.', ',')} смен • ${formatRub(m.dailyCalIncome)} / календ. дн`;
+
+      document.getElementById('kpi-expense-cal').textContent = formatRub(m.dailyCalExpense);
+      document.getElementById('kpi-expense-work').textContent = `${formatRub(m.dailyWorkExpense)} / раб. день (из ${formatRub(m.rate)})`;
+
+      const netMonthEl = document.getElementById('kpi-net-month');
+      const netCardEl = document.getElementById('kpi-net-card');
+      const netIconWrap = document.getElementById('kpi-net-icon-wrap');
+      netMonthEl.textContent = formatSignedRub(m.netMonth);
+
+      if (m.netMonth < 12000) {
+        netMonthEl.className = 'text-2xl font-extrabold tracking-tight mt-2 text-rose-600 dark:text-rose-400';
+        netCardEl.className = 'bg-rose-50/40 dark:bg-rose-950/20 rounded-2xl p-4 border border-rose-300 dark:border-rose-800/70 shadow-sm transition-colors';
+        netIconWrap.className = 'w-8 h-8 rounded-xl bg-rose-100 dark:bg-rose-900/60 text-rose-600 dark:text-rose-400 flex items-center justify-center';
+        document.getElementById('kpi-net-sub').textContent = `${formatSignedRub(m.netCalDay)} / календ. дн (узкий запас!)`;
+      } else {
+        netMonthEl.className = 'text-2xl font-extrabold tracking-tight mt-2 text-emerald-600 dark:text-emerald-400';
+        netCardEl.className = 'bg-white dark:bg-surface-dark rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm transition-colors';
+        netIconWrap.className = 'w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center';
+        document.getElementById('kpi-net-sub').textContent = `${formatSignedRub(m.netCalDay)} / календ. день на жизнь`;
+      }
+
+      document.getElementById('kpi-extra-hours').textContent = `+${m.extraHours43.toFixed(1).replace('.', ',')} ч`;
+
+      renderTabsState();
+      renderOverviewFocus(m);
+      renderFinanceTab(m);
+      renderShiftsTab(m);
+      renderProjectsTab();
+      renderTasksTab();
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderTabsState() {
+      const tabs = ['overview', 'finance', 'shifts', 'projects', 'tasks'];
+      tabs.forEach(t => {
+        const content = document.getElementById(`tab-${t}`);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        const mobBtn = document.getElementById(`mob-tab-${t}`);
+
+        if (t === state.activeTab) {
+          content.classList.remove('hidden');
+          btn.className = 'nav-tab flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs lg:text-sm font-semibold transition bg-indigo-600 text-white shadow-sm';
+          mobBtn.className = 'mob-nav-btn flex flex-col items-center py-1 px-2 rounded-xl text-[10px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60';
+        } else {
+          content.classList.add('hidden');
+          btn.className = 'nav-tab flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs lg:text-sm font-semibold transition text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800';
+          mobBtn.className = 'mob-nav-btn flex flex-col items-center py-1 px-2 rounded-xl text-[10px] font-semibold text-slate-500 dark:text-slate-400';
+        }
+      });
+    }
+
+    // --- Вкладка 1: Обзор и Фокус ---
+    function renderOverviewFocus(m) {
+      // Счетчик фокус-сессий
+      document.getElementById('focus-sessions-badge').textContent =
+        `Сессий сегодня: ${state.focusStats.sessions} (${state.focusStats.minutes} мин)`;
+
+      // Автовыбор первой невыполненной задачи для таймера
+      if (!timerState.selectedTaskId && state.focusTasks.length > 0) {
+        const firstActive = state.focusTasks.find(t => !t.done) || state.focusTasks[0];
+        timerState.selectedTaskId = firstActive.id;
+      }
+
+      const selectedTask = state.focusTasks.find(t => t.id === timerState.selectedTaskId);
+      document.getElementById('timer-active-task-name').textContent =
+        selectedTask ? selectedTask.text : 'Выберите задачу из списка выше';
+
+      // Топ-3 задачи на сегодня
+      const top3List = document.getElementById('top3-focus-list');
+      const visibleTasks = state.focusTasks.slice(0, 3);
+      if (visibleTasks.length === 0) {
+        top3List.innerHTML = `<div class="text-xs text-slate-400 py-3 text-center">Добавьте задачу через «Быстрый сброс» выше</div>`;
+      } else {
+        top3List.innerHTML = visibleTasks.map(task => {
+          const isSelected = task.id === timerState.selectedTaskId;
+          return `
+            <div onclick="selectFocusTask('${task.id}')"
+              class="p-3 rounded-xl border transition cursor-pointer flex items-center justify-between gap-2.5 ${isSelected
+                ? 'bg-indigo-50/70 dark:bg-indigo-950/40 border-indigo-400 dark:border-indigo-700'
+                : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200/70 dark:border-slate-700/70 hover:border-slate-300'}">
+              <div class="flex items-center gap-2.5 flex-1 min-w-0">
+                <input type="checkbox" ${task.done ? 'checked' : ''}
+                  onclick="event.stopPropagation(); toggleFocusTask('${task.id}')"
+                  class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0" />
+                <span class="text-xs sm:text-sm truncate ${task.done ? 'line-through text-slate-400' : 'font-semibold'}">${escapeHtml(task.text)}</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700 text-slate-600 dark:text-slate-300">
+                  ${escapeHtml(task.category)}
+                </span>
+                <button onclick="event.stopPropagation(); deleteFocusTask('${task.id}')" class="text-slate-400 hover:text-rose-500 text-xs px-1">×</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Фонд выкупа выходных через Авито
+      document.getElementById('avito-widget-gap').textContent = `${formatRub(m.gap43Month)}/мес`;
+      document.getElementById('avito-sold-total').textContent = formatRub(m.avitoSold);
+      document.getElementById('avito-potential-total').textContent = formatRub(m.avitoPotential);
+
+      const monthsCovered = m.gap43Month > 0 ? (m.avitoSold / m.gap43Month) : 0;
+      const pct = m.gap43Month > 0 ? Math.min(100, Math.round((m.avitoSold / m.gap43Month) * 100)) : 100;
+      document.getElementById('avito-months-covered').textContent = `${monthsCovered.toFixed(1)} мес (${pct}%)`;
+      document.getElementById('avito-progress-bar').style.width = `${pct}%`;
+
+      if (m.avitoSold >= m.gap43Month) {
+        document.getElementById('avito-widget-advice').textContent =
+          'Отлично! Разница за 1-й месяц перехода на график 4/3 полностью закрыта продажами.';
+      } else {
+        document.getElementById('avito-widget-advice').textContent =
+          `Осталось добрать ${formatRub(m.gap43Month - m.avitoSold)}, чтобы полностью выкупить 1-й месяц 4/3.`;
+      }
+
+      // Мини-сводка по проектам
+      const projGrid = document.getElementById('overview-projects-grid');
+      projGrid.innerHTML = state.projects.map(p => {
+        const total = p.tasks.length;
+        const done = p.tasks.filter(t => t.done).length;
+        const progress = total > 0 ? Math.round((done / total) * 100) : 0;
+        const nextTask = p.tasks.find(t => !t.done);
+        return `
+          <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold truncate">${escapeHtml(p.title)}</span>
+              <span class="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 shrink-0">${progress}%</span>
+            </div>
+            <div class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+              <div class="progress-bar-fill h-full bg-indigo-600 rounded-full" style="width: ${progress}%"></div>
+            </div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              ${nextTask ? 'Далее: ' + escapeHtml(nextTask.text) : 'Все задачи закрыты!'}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // --- Вкладка 2: Финансы: 5/2 vs 4/3 ---
+    function renderFinanceTab(m) {
+      // Кнопки пресетов
+      ['5_2', 'hybrid', '4_3'].forEach(key => {
+        const btn = document.getElementById(`btn-sched-${key}`);
+        if (key === state.schedulePreset) {
+          btn.className = 'sched-btn px-3 sm:px-4 py-2 rounded-xl text-left transition bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm ring-1 ring-indigo-500/40';
+        } else {
+          btn.className = 'sched-btn px-3 sm:px-4 py-2 rounded-xl text-left transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+        }
+      });
+
+      // Слайдер
+      const slider = document.getElementById('shifts-slider');
+      slider.value = m.workDays;
+      document.getElementById('slider-shifts-label').textContent =
+        `${m.workDays.toFixed(2).replace('.', ',')} раб. дн. • Доход ${formatRub(m.monthlyIncome)}`;
+
+      // Блок «Автоматический анализ и советник»
+      const advisorBox = document.getElementById('advisor-box');
+      const advisorText = document.getElementById('advisor-text');
+      const advisorIcon = document.getElementById('advisor-icon');
+      const beBadge = document.getElementById('breakeven-badge');
+
+      beBadge.textContent = `Точка безубыточности: ${m.breakevenExact.toFixed(2).replace('.', ',')} смен (${formatRub(m.monthlyExpense)})`;
+
+      if (m.netMonth < 0) {
+        advisorBox.className = 'p-4 rounded-2xl border bg-rose-50/80 dark:bg-rose-950/30 border-rose-300 dark:border-rose-800 text-rose-950 dark:text-rose-100 space-y-2';
+        advisorIcon.setAttribute('data-lucide', 'alert-triangle');
+        beBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-rose-200/80 text-rose-900 dark:bg-rose-900 dark:text-rose-200';
+        advisorText.innerHTML = `<strong>Дефицит бюджета!</strong> При ${m.workDays.toFixed(2).replace('.', ',')} сменах дохода (${formatRub(m.monthlyIncome)}) не хватает на покрытие обязательных расходов (${formatRub(m.monthlyExpense)}). Не хватает <strong>${formatRub(Math.abs(m.netMonth))}</strong>. Минимум для выхода в ноль — <strong>${m.breakevenCeil} смен</strong>.`;
+      } else if (m.netMonth < 15000) {
+        advisorBox.className = 'p-4 rounded-2xl border bg-amber-50/80 dark:bg-amber-950/30 border-amber-300 dark:border-amber-800 text-amber-950 dark:text-amber-100 space-y-2';
+        advisorIcon.setAttribute('data-lucide', 'alert-circle');
+        beBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-200/80 text-amber-900 dark:bg-amber-900 dark:text-amber-200';
+        advisorText.innerHTML = `<strong>Предупреждение: узкий финансовый буфер.</strong> После вычета всех обязательств остается <strong>${formatRub(m.netMonth)}/мес</strong> — это всего <strong>${formatRub(m.netCalDay)} в календарный день</strong> на еду, покупки и непредвиденные мелочи. Рекомендуется переходить на этот график только после продажи лотов на Авито (Фонд выходных: ${formatRub(m.avitoSold)}).`;
+      } else {
+        advisorBox.className = 'p-4 rounded-2xl border bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800 text-emerald-950 dark:text-emerald-100 space-y-2';
+        advisorIcon.setAttribute('data-lucide', 'shield-check');
+        beBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-200/80 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-200';
+        advisorText.innerHTML = `<strong>Комфортный запас прочности.</strong> Вы закрываете точку безубыточности (${m.breakevenExact.toFixed(2).replace('.', ',')} смен) с запасом. На жизнь, еду и накопления остается <strong>${formatRub(m.netMonth)}/мес</strong> (<strong>${formatRub(m.netCalDay)} в календарный день</strong>).`;
+      }
+
+      // Таблица постоянных расходов (8 столбцов, Периодичность — самый последний!)
+      const tbody = document.getElementById('finance-table-body');
+      const tfoot = document.getElementById('finance-table-foot');
+
+      tbody.innerHTML = m.expenseRows.map(row => {
+        const share = m.monthlyIncome > 0 ? ((row.monthVal / m.monthlyIncome) * 100).toFixed(1) : '0.0';
+        const freqLabel = row.freq === 'week' ? 'Каждую неделю' : 'Раз в месяц';
+        const formulaText = row.formula || (row.freq === 'week' ? `${formatRub(row.baseAmount)} × 4,33 нед` : `Фикс. ${formatRub(row.baseAmount)}/мес`);
+
+        return `
+          <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+            <td class="py-3 px-3 font-semibold">
+              <div class="flex items-center gap-1.5">
+                <span>${escapeHtml(row.name)}</span>
+                ${state.expenses.length > 1 ? `
+                  <button onclick="deleteExpenseItem('${row.id}')" title="Удалить строку" class="text-slate-300 hover:text-rose-500 text-xs">×</button>
+                ` : ''}
+              </div>
+            </td>
+            <td class="py-3 px-3 text-right">
+              <div class="inline-flex items-center justify-end gap-1 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded-lg">
+                <input type="number" step="500" min="0" value="${row.baseAmount}"
+                  onchange="updateExpenseAmount('${row.id}', this.value)"
+                  class="w-20 bg-transparent text-right text-xs font-bold focus:outline-none" />
+                <span class="text-xs text-slate-400">₽</span>
+              </div>
+            </td>
+            <td class="py-3 px-3 text-right font-bold">${formatRub(row.monthVal)}</td>
+            <td class="py-3 px-3 text-right font-extrabold text-rose-600 dark:text-rose-400">${formatRub(row.calDayVal)}</td>
+            <td class="py-3 px-3 text-right text-slate-600 dark:text-slate-300">${formatRub(row.workDayVal)}</td>
+            <td class="py-3 px-3 text-right text-slate-500">${share}%</td>
+            <td class="py-3 px-3 text-xs text-slate-500 dark:text-slate-400">${escapeHtml(formulaText)}</td>
+            <td class="py-3 px-3 text-right">
+              <span class="text-[11px] font-semibold px-2.5 py-1 rounded-lg whitespace-nowrap ${row.freq === 'week'
+                ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}">
+                ${freqLabel}
+              </span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const totalShare = m.monthlyIncome > 0 ? ((m.monthlyExpense / m.monthlyIncome) * 100).toFixed(1) : '0.0';
+      const freeShare = m.monthlyIncome > 0 ? ((m.netMonth / m.monthlyIncome) * 100).toFixed(1) : '0.0';
+
+      tfoot.innerHTML = `
+        <tr>
+          <td class="py-3 px-3">ИТОГО обязательных расходов</td>
+          <td class="py-3 px-3 text-right text-slate-400">—</td>
+          <td class="py-3 px-3 text-right">${formatRub(m.monthlyExpense)}</td>
+          <td class="py-3 px-3 text-right text-rose-600 dark:text-rose-400">${formatRub(m.dailyCalExpense)}</td>
+          <td class="py-3 px-3 text-right">${formatRub(m.dailyWorkExpense)}</td>
+          <td class="py-3 px-3 text-right">${totalShare}%</td>
+          <td class="py-3 px-3 text-xs font-normal text-slate-400">Сумма всех статей</td>
+          <td class="py-3 px-3 text-right text-xs font-normal text-slate-400">Ежемесячно</td>
+        </tr>
+        <tr class="bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300">
+          <td class="py-3 px-3">ЧИСТЫЙ ОСТАТОК</td>
+          <td class="py-3 px-3 text-right">—</td>
+          <td class="py-3 px-3 text-right">${formatSignedRub(m.netMonth)}</td>
+          <td class="py-3 px-3 text-right">${formatSignedRub(m.netCalDay)}</td>
+          <td class="py-3 px-3 text-right">${formatSignedRub(m.netWorkDay)}</td>
+          <td class="py-3 px-3 text-right">${freeShare}%</td>
+          <td class="py-3 px-3 text-xs font-normal">Доход − Расходы</td>
+          <td class="py-3 px-3 text-right text-xs font-normal">На жизнь / резерв</td>
+        </tr>
+      `;
+    }
+
+    // --- Вкладка 3: Смены и Факт ---
+    function renderShiftsTab(m) {
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = now.getMonth();
+      const monthName = now.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+      document.getElementById('calendar-month-title').textContent = `Календарь: ${monthName}`;
+
+      const firstDayWeek = (new Date(year, month, 1).getDay() + 6) % 7; // Пн=0 ... Вс=6
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const todayKey = now.toISOString().slice(0, 10);
+
+      let workCount = 0;
+      let focusCount = 0;
+      let offCount = 0;
+
+      let cellsHtml = '';
+      for (let i = 0; i < firstDayWeek; i++) {
+        cellsHtml += `<div class="h-12 rounded-xl bg-transparent"></div>`;
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const status = state.calendarShifts[dateKey] || 'off';
+        if (status === 'work') workCount++;
+        else if (status === 'focus') focusCount++;
+        else offCount++;
+
+        const isToday = dateKey === todayKey;
+        let cardCls = 'bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-transparent';
+        let tagText = 'Вых';
+
+        if (status === 'work') {
+          cardCls = 'bg-emerald-500 text-white border-emerald-600 shadow-xs';
+          tagText = '+6к';
+        } else if (status === 'focus') {
+          cardCls = 'bg-indigo-600 text-white border-indigo-700 shadow-xs';
+          tagText = 'Фокус';
+        }
+
+        cellsHtml += `
+          <button onclick="cycleCalendarDay('${dateKey}')"
+            class="h-12 rounded-xl border flex flex-col items-center justify-center transition active:scale-95 ${cardCls} ${isToday ? 'ring-2 ring-amber-400 ring-offset-1 dark:ring-offset-slate-900' : ''}">
+            <span class="text-xs font-extrabold leading-none">${d}</span>
+            <span class="text-[9px] font-semibold opacity-90 mt-1 leading-none">${tagText}</span>
+          </button>
+        `;
+      }
+
+      document.getElementById('calendar-grid').innerHTML = cellsHtml;
+      document.getElementById('cal-stat-work').textContent = `${workCount} дн.`;
+      document.getElementById('cal-stat-focus').textContent = `${focusCount} дн.`;
+      document.getElementById('cal-stat-off').textContent = `${offCount} дн.`;
+
+      // Шкала безубыточности месяца
+      const earnedCal = workCount * m.rate;
+      const targetRub = m.monthlyExpense;
+      const targetShifts = m.breakevenCeil;
+      const pct = targetRub > 0 ? Math.min(100, Math.round((earnedCal / targetRub) * 100)) : 100;
+      const remainingRub = Math.max(0, targetRub - earnedCal);
+
+      document.getElementById('be-target-rub').textContent = formatRub(targetRub);
+      document.getElementById('be-target-shifts').textContent = `${targetShifts} смен`;
+      document.getElementById('be-progress-bar').style.width = `${pct}%`;
+      document.getElementById('cal-earned-total').textContent = formatRub(earnedCal);
+
+      const beBadge = document.getElementById('be-status-badge');
+      const beRemText = document.getElementById('be-remaining-text');
+
+      if (earnedCal >= targetRub) {
+        beBadge.textContent = `Безубыточность закрыта! (${workCount} смен)`;
+        beBadge.className = 'text-xs font-bold px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300';
+        beRemText.innerHTML = `Все обязательные расходы закрыты! Чистый плюс сверху: <strong class="text-emerald-600 dark:text-emerald-400">+${formatRub(earnedCal - targetRub)}</strong>`;
+      } else {
+        beBadge.textContent = `Отработано ${workCount} из ${targetShifts} смен (${pct}%)`;
+        beBadge.className = 'text-xs font-bold px-3 py-1.5 rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300';
+        beRemText.innerHTML = `До закрытия постоянных расходов осталось: <strong>${formatRub(remainingRub)}</strong> (${Math.max(0, targetShifts - workCount)} смен)`;
+      }
+
+      // Журнал фактических трат
+      const varSpent = state.factExpenses.reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
+      const realNet = earnedCal - targetRub - varSpent;
+
+      document.getElementById('fact-income-val').textContent = formatSignedRub(earnedCal);
+      document.getElementById('fact-fixed-val').textContent = `−${formatRub(targetRub)}`;
+      document.getElementById('fact-var-val').textContent = varSpent > 0 ? `−${formatRub(varSpent)}` : '0 ₽';
+
+      const factNetEl = document.getElementById('fact-net-balance');
+      factNetEl.textContent = formatSignedRub(realNet);
+      factNetEl.className = realNet >= 0
+        ? 'text-sm font-extrabold text-emerald-600 dark:text-emerald-400'
+        : 'text-sm font-extrabold text-rose-600 dark:text-rose-400';
+
+      const listEl = document.getElementById('fact-expenses-list');
+      if (state.factExpenses.length === 0) {
+        listEl.innerHTML = `<div class="text-xs text-slate-400 text-center py-4">Записей трат пока нет</div>`;
+      } else {
+        listEl.innerHTML = state.factExpenses.map(item => `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs">
+            <div class="min-w-0">
+              <div class="font-semibold truncate">${escapeHtml(item.title)}</div>
+              <div class="text-[10px] text-slate-400">${item.date}</div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="font-bold text-rose-600 dark:text-rose-400">−${formatRub(item.amount)}</span>
+              <button onclick="deleteFactExpense('${item.id}')" class="text-slate-400 hover:text-rose-500">×</button>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    // --- Вкладка 4: Проекты и Код ---
+    function renderProjectsTab() {
+      const grid = document.getElementById('projects-grid');
+      grid.innerHTML = state.projects.map(proj => {
+        const total = proj.tasks.length;
+        const done = proj.tasks.filter(t => t.done).length;
+        const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+        // Карточки GitHub-инструментов и шаблона промпта (для проекта автоматизации)
+        let githubBlock = '';
+        if (proj.githubTools && proj.githubTools.length > 0) {
+          githubBlock = `
+            <div class="space-y-2 pt-1">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Готовые GitHub-решения</div>
+              ${proj.githubTools.map((tool, idx) => `
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/70 space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-slate-800 dark:text-slate-100">${escapeHtml(tool.name)}</span>
+                    <button onclick="copyTextToClipboard('${escapeAttr(tool.cmd)}', 'Команда скопирована')"
+                      class="px-2 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-bold hover:opacity-90 transition">
+                      Копировать
+                    </button>
+                  </div>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(tool.desc)}</p>
+                  <code class="block text-[10px] bg-white dark:bg-slate-900 px-2 py-1 rounded border border-slate-200/60 dark:border-slate-700 truncate">${escapeHtml(tool.cmd)}</code>
+                </div>
+              `).join('')}
+
+              ${proj.promptTemplate ? `
+                <div class="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold text-amber-900 dark:text-amber-200">Шаблон промпта с телефона</span>
+                    <button onclick="copyTextToClipboard('${escapeAttr(proj.promptTemplate)}', 'Шаблон промпта скопирован')"
+                      class="px-2 py-1 rounded-lg bg-amber-600 text-white text-[10px] font-bold hover:opacity-90 transition">
+                      Скопировать промпт
+                    </button>
+                  </div>
+                  <p class="text-[11px] text-amber-900/80 dark:text-amber-200/80 italic">«${escapeHtml(proj.promptTemplate)}»</p>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }
+
+        return `
+          <div class="bg-white dark:bg-surface-dark rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between space-y-4">
+            <div class="space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-300">
+                  Выполнено ${done} из ${total} (${pct}%)
+                </span>
+                <button onclick="deleteProject('${proj.id}')" title="Удалить проект" class="text-slate-400 hover:text-rose-500 p-1">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+
+              <div>
+                <h3 class="text-base font-bold leading-snug">${escapeHtml(proj.title)}</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${escapeHtml(proj.desc)}</p>
+              </div>
+
+              <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div class="progress-bar-fill h-full bg-indigo-600 rounded-full" style="width: ${pct}%"></div>
+              </div>
+
+              <!-- Чек-лист подзадач -->
+              <div class="space-y-2 pt-1">
+                ${proj.tasks.map(t => `
+                  <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                    <label class="flex items-start gap-2.5 cursor-pointer flex-1">
+                      <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleProjectTask('${proj.id}', '${t.id}')"
+                        class="mt-0.5 w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer" />
+                      <span class="text-xs leading-snug ${t.done ? 'line-through text-slate-400' : 'font-medium'}">${escapeHtml(t.text)}</span>
+                    </label>
+                    <button onclick="deleteProjectTask('${proj.id}', '${t.id}')" class="text-slate-400 hover:text-rose-500 text-xs px-1">×</button>
+                  </div>
+                `).join('')}
+              </div>
+
+              ${githubBlock}
+            </div>
+
+            <!-- Добавление новой подзадачи -->
+            <div class="flex gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <input id="new-task-input-${proj.id}" type="text" placeholder="Добавить подзадачу..."
+                onkeydown="if(event.key==='Enter') addProjectTask('${proj.id}')"
+                class="flex-1 px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-indigo-500" />
+              <button onclick="addProjectTask('${proj.id}')"
+                class="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white text-xs font-semibold hover:opacity-90 transition">
+                +
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // --- Вкладка 5: Авито и Быт ---
+    function renderTasksTab() {
+      // 1. Лоты Авито
+      const hangContainer = document.getElementById('hanging-tasks-list');
+      hangContainer.innerHTML = state.hangingTasks.map(item => {
+        const isSold = item.status === 'sold';
+        return `
+          <div class="p-4 rounded-2xl border space-y-3 transition ${isSold
+            ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/60'
+            : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700/70'}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-sm font-bold ${isSold ? 'line-through text-slate-400' : ''}">${escapeHtml(item.title)}</span>
+                  <span class="text-xs font-extrabold text-indigo-600 dark:text-indigo-400">${formatRub(item.cash)}</span>
+                </div>
+                ${item.note ? `<p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(item.note)}</p>` : ''}
+              </div>
+              <button onclick="deleteHangingTask('${item.id}')" class="text-slate-400 hover:text-rose-500 p-1">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <!-- Переключатель 3 статусов: Подготовить | На Авито | Продано -->
+            <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700">
+              <button onclick="setHangingStatus('${item.id}', 'prepare')"
+                class="py-1.5 px-2 rounded-lg text-[11px] font-bold transition ${item.status === 'prepare'
+                  ? 'bg-slate-900 text-white dark:bg-slate-700'
+                  : 'text-slate-500 hover:text-slate-900'}">
+                Подготовить
+              </button>
+              <button onclick="setHangingStatus('${item.id}', 'listed')"
+                class="py-1.5 px-2 rounded-lg text-[11px] font-bold transition ${item.status === 'listed'
+                  ? 'bg-amber-500 text-white'
+                  : 'text-slate-500 hover:text-slate-900'}">
+                На Авито
+              </button>
+              <button onclick="setHangingStatus('${item.id}', 'sold')"
+                class="py-1.5 px-2 rounded-lg text-[11px] font-bold transition ${item.status === 'sold'
+                  ? 'bg-emerald-600 text-white'
+                  : 'text-slate-500 hover:text-emerald-600'}">
+                Продано (+₽)
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div class="flex items-center gap-1.5 text-xs">
+                <span class="text-slate-400">Оценка:</span>
+                <input type="number" step="500" value="${item.cash}"
+                  onchange="updateHangingCash('${item.id}', this.value)"
+                  class="w-24 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold focus:outline-none" />
+                <span class="text-slate-400">₽</span>
+              </div>
+
+              ${item.adTemplate ? `
+                <button onclick="copyTextToClipboard('${escapeAttr(item.adTemplate)}', 'Текст объявления скопирован!')"
+                  class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60 text-xs font-bold hover:opacity-90 transition">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                  <span>Скопировать готовый текст объявления</span>
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 2. Домашние дела
+      ['all', 'today', 'week', 'month'].forEach(f => {
+        const btn = document.getElementById(`home-filter-${f}`);
+        if (f === state.homeFilter) {
+          btn.className = 'home-filter-btn flex-1 py-1 rounded-lg bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs';
+        } else {
+          btn.className = 'home-filter-btn flex-1 py-1 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900';
+        }
+      });
+
+      const tagMeta = {
+        today: { label: 'Сегодня', cls: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' },
+        week: { label: 'Неделя', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' },
+        month: { label: 'Месяц', cls: 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200' }
+      };
+
+      const filteredHome = state.homeTasks.filter(t => {
+        if (state.homeFilter === 'all') return true;
+        return t.tag === state.homeFilter;
+      });
+
+      const homeList = document.getElementById('home-tasks-list');
+      if (filteredHome.length === 0) {
+        homeList.innerHTML = `<div class="text-xs text-slate-400 text-center py-6">В этой категории дел пока нет</div>`;
+      } else {
+        homeList.innerHTML = filteredHome.map(t => {
+          const meta = tagMeta[t.tag] || tagMeta.week;
+          return `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/50 dark:border-slate-700/50">
+              <label class="flex items-center gap-2.5 cursor-pointer flex-1">
+                <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleHomeTask('${t.id}')"
+                  class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
+                <span class="text-xs ${t.done ? 'line-through text-slate-400' : 'font-medium'}">${escapeHtml(t.text)}</span>
+              </label>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${meta.cls}">${meta.label}</span>
+                <button onclick="deleteHomeTask('${t.id}')" class="text-slate-400 hover:text-rose-500 text-xs px-1">×</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // =========================================================================
+    // 5. УПРАВЛЕНИЕ ТАЙМЕРОМ ФОКУСА (25 / 50 МИН)
+    // =========================================================================
+    function setTimerDuration(min) {
+      if (timerState.isRunning) {
+        clearInterval(timerState.intervalId);
+        timerState.isRunning = false;
+      }
+      timerState.durationMin = min;
+      timerState.remainingSec = min * 60;
+      updateTimerUI();
+
+      document.getElementById('btn-dur-25').className = min === 25
+        ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition'
+        : 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition';
+      document.getElementById('btn-dur-50').className = min === 50
+        ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition'
+        : 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition';
+    }
+
+    function toggleTimer() {
+      if (timerState.isRunning) {
+        clearInterval(timerState.intervalId);
+        timerState.isRunning = false;
+        updateTimerUI();
+      } else {
+        timerState.isRunning = true;
+        updateTimerUI();
+        timerState.intervalId = setInterval(() => {
+          if (timerState.remainingSec > 0) {
+            timerState.remainingSec--;
+            updateTimerUI();
+          } else {
+            clearInterval(timerState.intervalId);
+            timerState.isRunning = false;
+            state.focusStats.sessions += 1;
+            state.focusStats.minutes += timerState.durationMin;
+            saveState();
+            timerState.remainingSec = timerState.durationMin * 60;
+            updateTimerUI();
+            renderAll();
+            showToast(`Фокус-сессия ${timerState.durationMin} мин завершена!`);
+          }
+        }, 1000);
+      }
+    }
+
+    function resetTimer() {
+      if (timerState.isRunning) {
+        clearInterval(timerState.intervalId);
+        timerState.isRunning = false;
+      }
+      timerState.remainingSec = timerState.durationMin * 60;
+      updateTimerUI();
+    }
+
+    function updateTimerUI() {
+      const mins = String(Math.floor(timerState.remainingSec / 60)).padStart(2, '0');
+      const secs = String(timerState.remainingSec % 60).padStart(2, '0');
+      document.getElementById('timer-display').textContent = `${mins}:${secs}`;
+
+      const btn = document.getElementById('btn-timer-toggle');
+      if (timerState.isRunning) {
+        btn.className = 'px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition shadow-sm flex items-center gap-1.5';
+        btn.innerHTML = `<i data-lucide="pause" class="w-3.5 h-3.5"></i><span>Пауза</span>`;
+      } else {
+        btn.className = 'px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm flex items-center gap-1.5';
+        btn.innerHTML = `<i data-lucide="play" class="w-3.5 h-3.5"></i><span>Старт</span>`;
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 6. ОБРАБОТЧИКИ ДЕЙСТВИЙ ПОЛЬЗОВАТЕЛЯ
+    // =========================================================================
+    function switchTab(tabKey) {
+      state.activeTab = tabKey;
+      saveState();
+      renderTabsState();
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      saveState();
+      applyTheme();
+    }
+
+    function applyTheme() {
+      const html = document.documentElement;
+      const icon = document.getElementById('theme-icon');
+      if (state.theme === 'dark') {
+        html.classList.add('dark');
+        icon.setAttribute('data-lucide', 'sun');
+      } else {
+        html.classList.remove('dark');
+        icon.setAttribute('data-lucide', 'moon');
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function updateShiftRate(val) {
+      state.shiftRate = Math.max(0, Number(val) || 0);
+      saveState();
+      renderAll();
+    }
+
+    // Симулятор графика
+    function setSchedulePreset(days, presetKey) {
+      state.workDaysPerMonth = days;
+      state.schedulePreset = presetKey;
+      saveState();
+      renderAll();
+    }
+
+    function setScheduleCustom(daysVal) {
+      const num = Number(daysVal);
+      state.workDaysPerMonth = num;
+      if (Math.abs(num - 21.65) < 0.05) state.schedulePreset = '5_2';
+      else if (Math.abs(num - 19.65) < 0.05) state.schedulePreset = 'hybrid';
+      else if (Math.abs(num - 17.32) < 0.05) state.schedulePreset = '4_3';
+      else state.schedulePreset = 'custom';
+      saveState();
+      renderAll();
+    }
+
+    // Быстрый сброс (Inbox)
+    function addInboxTask() {
+      const input = document.getElementById('inbox-input');
+      const category = document.getElementById('inbox-category').value;
+      const toFocus = document.getElementById('inbox-focus-check').checked;
+      const text = input.value.trim();
+      if (!text) return;
+
+      // Если выбрано «В фокус сегодня» — добавляем в Топ-3
+      if (toFocus) {
+        state.focusTasks.unshift({
+          id: 'foc_' + Date.now(),
+          text,
+          category,
+          done: false
+        });
+        timerState.selectedTaskId = state.focusTasks[0].id;
+      }
+
+      // Также дублируем в соответствующий раздел (Проект / Авито / Быт), чтобы не потерялось
+      if (category === 'ERP Платы') {
+        state.projects[0]?.tasks.push({ id: 't_' + Date.now(), text, done: false });
+      } else if (category === 'ТГ Дневник') {
+        state.projects[1]?.tasks.push({ id: 't_' + Date.now(), text, done: false });
+      } else if (category === 'Cursor AI') {
+        state.projects[2]?.tasks.push({ id: 't_' + Date.now(), text, done: false });
+      } else if (category === 'Авито') {
+        state.hangingTasks.unshift({
+          id: 'hang_' + Date.now(),
+          title: text,
+          note: 'Добавлено через Быстрый сброс',
+          cash: 0,
+          status: 'prepare',
+          adTemplate: ''
+        });
+      } else if (category === 'Дом / Быт') {
+        state.homeTasks.unshift({
+          id: 'home_' + Date.now(),
+          text,
+          tag: 'today',
+          done: false
+        });
+      }
+
+      input.value = '';
+      saveState();
+      renderAll();
+      showToast(`Задача добавлена в «${category}»` + (toFocus ? ' и в Фокус' : ''));
+    }
+
+    function selectFocusTask(id) {
+      timerState.selectedTaskId = id;
+      renderAll();
+    }
+
+    function toggleFocusTask(id) {
+      const t = state.focusTasks.find(x => x.id === id);
+      if (t) t.done = !t.done;
+      saveState();
+      renderAll();
+    }
+
+    function deleteFocusTask(id) {
+      state.focusTasks = state.focusTasks.filter(x => x.id !== id);
+      if (timerState.selectedTaskId === id) timerState.selectedTaskId = null;
+      saveState();
+      renderAll();
+    }
+
+    // Календарь смен и журнал факта
+    function cycleCalendarDay(dateKey) {
+      const curr = state.calendarShifts[dateKey] || 'off';
+      const next = curr === 'off' ? 'work' : (curr === 'work' ? 'focus' : 'off');
+      state.calendarShifts[dateKey] = next;
+      saveState();
+      renderAll();
+    }
+
+    function autofill52Calendar() {
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = now.getMonth();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dt = new Date(year, month, d);
+        const day = dt.getDay(); // 0=Вс, 6=Сб
+        const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        state.calendarShifts[dateKey] = (day === 0 || day === 6) ? 'off' : 'work';
+      }
+      saveState();
+      renderAll();
+      showToast('Календарь заполнен по графику 5/2 (пн–пт смены)');
+    }
+
+    function addFactExpense() {
+      const titleEl = document.getElementById('fact-exp-title');
+      const amountEl = document.getElementById('fact-exp-amount');
+      const amount = Number(amountEl.value);
+      if (!amount || amount <= 0) {
+        showToast('Введите сумму расхода в рублях');
+        return;
+      }
+      state.factExpenses.unshift({
+        id: 'fexp_' + Date.now(),
+        date: new Date().toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }),
+        title: titleEl.value.trim() || 'Повседневная трата',
+        amount
+      });
+      titleEl.value = '';
+      amountEl.value = '';
+      saveState();
+      renderAll();
+      showToast(`Трата −${formatRub(amount)} добавлена`);
+    }
+
+    function deleteFactExpense(id) {
+      state.factExpenses = state.factExpenses.filter(x => x.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    // Таблица расходов
+    function updateExpenseAmount(id, val) {
+      const exp = state.expenses.find(e => e.id === id);
+      if (exp) exp.baseAmount = Math.max(0, Number(val) || 0);
+      saveState();
+      renderAll();
+    }
+
+    function addExpenseItem() {
+      const name = document.getElementById('exp-modal-name').value.trim();
+      const amount = Math.max(0, Number(document.getElementById('exp-modal-amount').value) || 0);
+      const freq = document.getElementById('exp-modal-freq').value;
+      const formula = document.getElementById('exp-modal-formula').value.trim();
+      if (!name || amount <= 0) {
+        showToast('Укажите название и сумму');
+        return;
+      }
+      state.expenses.push({
+        id: 'exp_' + Date.now(),
+        name,
+        baseAmount: amount,
+        freq,
+        formula: formula || (freq === 'week' ? `${formatRub(amount)} × 4,33 нед/мес` : `Фикс. ${formatRub(amount)}/мес`)
+      });
+      document.getElementById('exp-modal-name').value = '';
+      document.getElementById('exp-modal-amount').value = '';
+      document.getElementById('exp-modal-formula').value = '';
+      closeModal('new-expense-modal');
+      saveState();
+      renderAll();
+      showToast('Статья расхода добавлена');
+    }
+
+    function deleteExpenseItem(id) {
+      state.expenses = state.expenses.filter(e => e.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    // Проекты
+    function toggleProjectTask(projId, taskId) {
+      const proj = state.projects.find(p => p.id === projId);
+      const task = proj?.tasks.find(t => t.id === taskId);
+      if (task) task.done = !task.done;
+      saveState();
+      renderAll();
+    }
+
+    function addProjectTask(projId) {
+      const input = document.getElementById(`new-task-input-${projId}`);
+      const text = input.value.trim();
+      if (!text) return;
+      const proj = state.projects.find(p => p.id === projId);
+      proj?.tasks.push({ id: 't_' + Date.now(), text, done: false });
+      input.value = '';
+      saveState();
+      renderAll();
+    }
+
+    function deleteProjectTask(projId, taskId) {
+      const proj = state.projects.find(p => p.id === projId);
+      if (proj) proj.tasks = proj.tasks.filter(t => t.id !== taskId);
+      saveState();
+      renderAll();
+    }
+
+    function addNewProject() {
+      const title = document.getElementById('proj-modal-title').value.trim();
+      const desc = document.getElementById('proj-modal-desc').value.trim();
+      if (!title) return;
+      state.projects.push({
+        id: 'proj_' + Date.now(),
+        title,
+        desc: desc || 'Новый проект',
+        priority: 'medium',
+        tasks: [{ id: 't_' + Date.now(), text: 'Первый шаг на 1 час', done: false }]
+      });
+      document.getElementById('proj-modal-title').value = '';
+      document.getElementById('proj-modal-desc').value = '';
+      closeModal('new-project-modal');
+      saveState();
+      renderAll();
+      showToast('Проект добавлен');
+    }
+
+    function deleteProject(projId) {
+      state.projects = state.projects.filter(p => p.id !== projId);
+      saveState();
+      renderAll();
+    }
+
+    // Авито и Быт
+    function addHangingTask() {
+      const titleEl = document.getElementById('new-hanging-title');
+      const cashEl = document.getElementById('new-hanging-cash');
+      const title = titleEl.value.trim();
+      if (!title) return;
+      state.hangingTasks.unshift({
+        id: 'hang_' + Date.now(),
+        title,
+        note: '',
+        cash: Math.max(0, Number(cashEl.value) || 0),
+        status: 'prepare',
+        adTemplate: `Продаю: ${title}. Отличное состояние, подробности и дополнительные фото в сообщениях. Возможна Авито Доставка.`
+      });
+      titleEl.value = '';
+      cashEl.value = '';
+      saveState();
+      renderAll();
+      showToast('Лот добавлен');
+    }
+
+    function setHangingStatus(id, status) {
+      const item = state.hangingTasks.find(h => h.id === id);
+      if (!item) return;
+      item.status = status;
+      saveState();
+      renderAll();
+      if (status === 'sold') {
+        showToast(`+${formatRub(item.cash)} зачислено в Фонд выкупа выходных!`);
+      }
+    }
+
+    function updateHangingCash(id, val) {
+      const item = state.hangingTasks.find(h => h.id === id);
+      if (item) item.cash = Math.max(0, Number(val) || 0);
+      saveState();
+      renderAll();
+    }
+
+    function deleteHangingTask(id) {
+      state.hangingTasks = state.hangingTasks.filter(h => h.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function setHomeFilter(filter) {
+      state.homeFilter = filter;
+      saveState();
+      renderTasksTab();
+    }
+
+    function addHomeTask() {
+      const input = document.getElementById('new-home-title');
+      const tag = document.getElementById('new-home-tag').value;
+      const text = input.value.trim();
+      if (!text) return;
+      state.homeTasks.unshift({
+        id: 'home_' + Date.now(),
+        text,
+        tag,
+        done: false
+      });
+      input.value = '';
+      saveState();
+      renderAll();
+    }
+
+    function toggleHomeTask(id) {
+      const task = state.homeTasks.find(t => t.id === id);
+      if (task) task.done = !task.done;
+      saveState();
+      renderAll();
+    }
+
+    function deleteHomeTask(id) {
+      state.homeTasks = state.homeTasks.filter(t => t.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function resetWeeklyHomeTasks() {
+      let count = 0;
+      state.homeTasks.forEach(t => {
+        if ((t.tag === 'today' || t.tag === 'week') && t.done) {
+          t.done = false;
+          count++;
+        }
+      });
+      saveState();
+      renderAll();
+      showToast(`Сброшено регулярных дел на новую неделю: ${count}`);
+    }
+
+    // =========================================================================
+    // 7. ЭКСПОРТ / ИМПОРТ JSON, БУФЕР ОБМЕНА, МОДАЛКИ И УВЕДОМЛЕНИЯ
+    // =========================================================================
+    function copyTextToClipboard(text, toastMsg) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast(toastMsg || 'Скопировано в буфер обмена');
+      } catch (e) {
+        showToast('Не удалось скопировать текст');
+      }
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function exportDataJSON() {
+      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(state, null, 2));
+      const a = document.createElement('a');
+      a.setAttribute('href', dataStr);
+      a.setAttribute('download', `command-center-backup-${new Date().toISOString().slice(0, 10)}.json`);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast('Резервная копия JSON скачана');
+    }
+
+    function importDataJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+          state = { ...structuredClone(DEFAULT_STATE), ...imported };
+          saveState();
+          closeModal('deploy-modal');
+          renderAll();
+          showToast('Данные успешно восстановлены из JSON!');
+        } catch (err) {
+          showToast('Ошибка: некорректный файл JSON');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function confirmResetAll() {
+      localStorage.removeItem(STORAGE_KEY);
+      state = structuredClone(DEFAULT_STATE);
+      closeModal('deploy-modal');
+      renderAll();
+      showToast('Все данные сброшены к исходным');
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'bg-slate-900 dark:bg-indigo-600 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg flex items-center justify-between gap-2 tab-fade pointer-events-auto';
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 250);
+      }, 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return String(str)
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/\n/g, ' ');
+    }
+
+    // Запуск при загрузке страницы
+    window.addEventListener('DOMContentLoaded', () => {
+      initTelegramSDK();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
